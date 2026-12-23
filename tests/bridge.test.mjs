@@ -31,7 +31,8 @@ test("session/prompt writes command, waits for reply, emits conclusion", async (
     sendNotice: async () => {},
     pollIntervalMs: 10,
     onMessageText: (t) => texts.push(t),
-    requestId: () => "r1"
+    requestId: () => "r1",
+    env: {}
   }});
   const p = bridge.handleRequest("session/prompt", { sessionId: "s", prompt: [{ type: "text", text: "继续" }] });
   await fs.mkdir(path.dirname(replyPath(home, "w1", "r1")), { recursive: true });
@@ -50,7 +51,7 @@ test("session/prompt writes command, waits for reply, emits conclusion", async (
 test("session/cancel aborts waiting prompt", async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
   const cfg = validateConfig({ workers: [{ id: "w1" }] });
-  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: { sendNotice: async () => {}, pollIntervalMs: 10, requestId: () => "r9" } });
+  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: { sendNotice: async () => {}, pollIntervalMs: 10, requestId: () => "r9", env: {} } });
   const p = bridge.handleRequest("session/prompt", { sessionId: "s", prompt: [{ type: "text", text: "x" }] });
   await new Promise((r) => setTimeout(r, 30));
   bridge.handleNotification("session/cancel", { sessionId: "s" });
@@ -77,4 +78,29 @@ test("session/set_model, session/set_mode and session/set_config_option are acce
   assert.deepEqual(await bridge.handleRequest("session/set_model", { sessionId: "s", modelId: "x" }), {});
   assert.deepEqual(await bridge.handleRequest("session/set_mode", { sessionId: "s", modeId: "x" }), {});
   assert.deepEqual(await bridge.handleRequest("session/set_config_option", { sessionId: "s", configId: "x", value: "y" }), {});
+});
+
+test("session/prompt forwards resolved user message instead of system-prompt-wrapped text", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
+  const cfg = validateConfig({ workers: [{ id: "w1", sessionId: "sid-1" }] });
+  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: {
+    sendNotice: async () => {},
+    pollIntervalMs: 10,
+    requestId: () => "r5",
+    env: {},
+    resolveMessage: async ({ promptText, happierSessionId }) => {
+      assert.equal(happierSessionId, "sid-1");
+      assert.ok(promptText.includes("真实指令"));
+      return "真实指令";
+    }
+  }});
+  const p = bridge.handleRequest("session/prompt", { sessionId: "s", prompt: [{ type: "text", text: "# system prompt\n\n真实指令" }] });
+  await fs.mkdir(path.dirname(replyPath(home, "w1", "r5")), { recursive: true });
+  let cmd;
+  for (let i = 0; i < 50 && !cmd; i++) {
+    try { cmd = JSON.parse(await fs.readFile(path.join(home, "commands/w1/r5.json"), "utf8")); } catch { await new Promise((r) => setTimeout(r, 10)); }
+  }
+  assert.equal(cmd.message, "真实指令");
+  await fs.writeFile(replyPath(home, "w1", "r5"), JSON.stringify({ version:1, requestId:"r5", workerId:"w1", ok:true, conclusion:"好", error:null, completedAt:"2026-12-23T00:00:00.000Z" }));
+  assert.deepEqual(await p, { stopReason: "end_turn" });
 });

@@ -4,6 +4,7 @@ import { getWorker } from "./config.mjs";
 import { writeCommand, waitForReply, conclusionFromReply, archiveExchange } from "./commands.mjs";
 import { createNoticeSender } from "./notifier.mjs";
 import { watchStatusFile } from "./status.mjs";
+import { createLatestUserMessageResolver } from "./session-history.mjs";
 
 export function extractPromptText(promptBlocks) {
   if (!Array.isArray(promptBlocks)) return "";
@@ -34,7 +35,18 @@ export function createBridge({ workerId, config, home, deps = {} }) {
     }
     const requestId = deps.requestId ? deps.requestId() : randomUUID();
     const timeoutMs = config.timeoutMs;
-    const { command } = await writeCommand({ home, workerId, message: text, timeoutMs, requestId, now: deps.now });
+    const env = deps.env ?? process.env;
+    const happierSessionId = worker.sessionId ?? (typeof env.HAPPIER_SESSION_ID === "string" ? env.HAPPIER_SESSION_ID.trim() : "");
+    let message = text;
+    if (typeof deps.resolveMessage === "function") {
+      const resolved = await deps.resolveMessage({ promptText: text, happierSessionId });
+      if (typeof resolved === "string" && resolved.trim() !== "") message = resolved;
+    } else if (happierSessionId) {
+      const resolver = deps.latestUserMessageResolver ?? createLatestUserMessageResolver({ happierBin: config.happierBin });
+      const resolved = await resolver({ sessionId: happierSessionId });
+      if (typeof resolved === "string" && resolved.trim() !== "") message = resolved;
+    }
+    const { command } = await writeCommand({ home, workerId, message, timeoutMs, requestId, now: deps.now });
     const result = await waitForReply({ home, workerId, requestId, timeoutMs, pollIntervalMs, signal: abortController.signal, now: deps.nowNow });
     if (result.kind === "cancelled") return { stopReason: "cancelled" };
     if (result.kind === "timeout") {

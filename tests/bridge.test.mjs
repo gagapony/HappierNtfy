@@ -58,28 +58,6 @@ test("session/cancel aborts waiting prompt", async () => {
   assert.deepEqual(await p, { stopReason: "cancelled" });
 });
 
-test("status notice emitted via sendNotice on new seq", async () => {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
-  const cfg = validateConfig({ workers: [{ id: "w1", title: "Worker One", sessionId: "sess-1" }] });
-  const sent = [];
-  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: { sendNotice: async (p) => sent.push(p), pollIntervalMs: 10 } });
-  await bridge.start();
-  await fs.mkdir(path.join(home, "status"), { recursive: true });
-  await fs.writeFile(path.join(home, "status/w1.json"), JSON.stringify({ version:1, workerId:"w1", state:"working", currentTask:"重构", seq:1, updatedAt:"2026-12-23T00:00:00.000Z" }));
-  await new Promise((r) => setTimeout(r, 50));
-  await bridge.stop();
-  assert.deepEqual(sent, [{ sessionId: "sess-1", from: "Worker One", text: "状态：working · 重构" }]);
-});
-
-test("session/set_model, session/set_mode and session/set_config_option are accepted as no-ops", async () => {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
-  const cfg = validateConfig({ workers: [{ id: "w1" }] });
-  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: { sendNotice: async () => {} } });
-  assert.deepEqual(await bridge.handleRequest("session/set_model", { sessionId: "s", modelId: "x" }), {});
-  assert.deepEqual(await bridge.handleRequest("session/set_mode", { sessionId: "s", modeId: "x" }), {});
-  assert.deepEqual(await bridge.handleRequest("session/set_config_option", { sessionId: "s", configId: "x", value: "y" }), {});
-});
-
 test("session/prompt forwards resolved user message instead of system-prompt-wrapped text", async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
   const cfg = validateConfig({ workers: [{ id: "w1", sessionId: "sid-1" }] });

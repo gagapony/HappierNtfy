@@ -85,7 +85,7 @@
 
 1. 写 `~/.happier-worker-shell/config.json`（按上面示例配置 3 个 worker）。
 2. 运行 `node scripts/register.mjs`：注册 Happier ACP 后端并创建会话。
-3. 启动对应会话（手机/CLI 打开），或在 `happier session list` 中确认。
+3. 启动状态监视器并保持运行：`node scripts/watch-status.mjs`（负责把 `status/*.json` 的变化写入对应会话；可配合 `nohup`/launchd 常驻）。
 4. 外部程序按约定写 `status/<workerId>.json`，会话窗口出现 notice。
 5. 手机在该会话发消息 → `commands/` 出现指令文件 → 外部写 `replies/` 结果文件 → 手机收到结论与推送。
 
@@ -95,6 +95,9 @@
 # 注册并创建会话
 node scripts/register.mjs
 happier session list --json
+
+# 常驻状态监视器（另开终端或后台）
+node scripts/watch-status.mjs &
 
 # 触发状态 notice（把 worker-1 换成你的 workerId）
 cat > ~/.happier-worker-shell/status/worker-1.json <<'JSON'

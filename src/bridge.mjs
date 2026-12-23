@@ -1,9 +1,6 @@
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { getWorker } from "./config.mjs";
 import { writeCommand, waitForReply, conclusionFromReply, archiveExchange } from "./commands.mjs";
-import { createNoticeSender } from "./notifier.mjs";
-import { watchStatusFile } from "./status.mjs";
 import { createLatestUserMessageResolver } from "./session-history.mjs";
 
 export function extractPromptText(promptBlocks) {
@@ -19,12 +16,10 @@ export function createBridge({ workerId, config, home, deps = {} }) {
   const sessionId = randomUUID();
   const logger = deps.logger ?? (() => {});
   const pollIntervalMs = deps.pollIntervalMs ?? config.pollIntervalMs;
-  const sendNotice = deps.sendNotice ?? createNoticeSender({ happierBin: config.happierBin });
   const onMessageText = deps.onMessageText ?? (() => {});
 
   let queue = Promise.resolve();
   let currentAbort = null;
-  let watcherStop = null;
 
   async function runPrompt(params, abortController) {
     const text = extractPromptText(params?.prompt);
@@ -107,32 +102,10 @@ export function createBridge({ workerId, config, home, deps = {} }) {
     }
   }
 
-  async function start() {
-    if (watcherStop) return;
-    const env = deps.env ?? process.env;
-    const sid = worker.sessionId ?? (typeof env.HAPPIER_SESSION_ID === "string" ? env.HAPPIER_SESSION_ID.trim() : "");
-    if (!sid) {
-      logger("No Happier session id available; status notices disabled");
-      return;
-    }
-    watcherStop = watchStatusFile({
-      file: path.join(home, "status", `${workerId}.json`),
-      pollIntervalMs,
-      onNotice: (text) => {
-        void Promise.resolve()
-          .then(() => sendNotice({ sessionId: sid, from: worker.title, text }))
-          .catch((err) => logger(`Failed to send status notice: ${err instanceof Error ? err.message : String(err)}`));
-      },
-      onError: (err) => logger(`Failed to read status file: ${err instanceof Error ? err.message : String(err)}`)
-    });
-  }
-
-  async function stop() {
-    if (watcherStop) {
-      watcherStop();
-      watcherStop = null;
-    }
-  }
+  // Status notices are emitted by the standalone scripts/watch-status.mjs watcher,
+  // because Happier connects the ACP backend lazily on the first prompt.
+  async function start() {}
+  async function stop() {}
 
   return {
     getSessionId: () => sessionId,

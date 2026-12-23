@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveHome, loadConfig } from "../src/config.mjs";
 import { createBridge } from "../src/bridge.mjs";
-import { createNoticeSender } from "../src/notifier.mjs";
 import { createLineReader, writeJsonLine } from "../src/rpc.mjs";
 
 function parseArgs(argv) {
@@ -36,7 +35,6 @@ const bridge = createBridge({
   home,
   deps: {
     logger: (msg) => { void log(msg); },
-    sendNotice: createNoticeSender({ happierBin: config.happierBin }),
     onMessageText: (text, sessionId) => {
       writeJsonLine(process.stdout, {
         jsonrpc: "2.0",

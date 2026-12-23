@@ -104,3 +104,24 @@ test("session/prompt forwards resolved user message instead of system-prompt-wra
   await fs.writeFile(replyPath(home, "w1", "r5"), JSON.stringify({ version:1, requestId:"r5", workerId:"w1", ok:true, conclusion:"好", error:null, completedAt:"2026-12-23T00:00:00.000Z" }));
   assert.deepEqual(await p, { stopReason: "end_turn" });
 });
+
+test("two session/prompt requests are processed serially", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
+  const cfg = validateConfig({ workers: [{ id: "w1" }] });
+  const ids = ["r1", "r2"];
+  const texts = [];
+  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: {
+    sendNotice: async () => {}, pollIntervalMs: 5, env: {}, onMessageText: (t) => texts.push(t), requestId: () => ids.shift()
+  }});
+  const p1 = bridge.handleRequest("session/prompt", { sessionId: "s", prompt: [{ type: "text", text: "one" }] });
+  const p2 = bridge.handleRequest("session/prompt", { sessionId: "s", prompt: [{ type: "text", text: "two" }] });
+  await fs.mkdir(path.dirname(replyPath(home, "w1", "r1")), { recursive: true });
+  for (let i = 0; i < 50; i++) { try { await fs.access(path.join(home, "commands/w1/r1.json")); break; } catch { await new Promise((r) => setTimeout(r, 10)); } }
+  assert.equal(await fs.access(path.join(home, "commands/w1/r2.json")).then(() => true, () => false), false);
+  await fs.writeFile(replyPath(home, "w1", "r1"), JSON.stringify({ version:1, requestId:"r1", workerId:"w1", ok:true, conclusion:"c1", error:null, completedAt:"2026-12-23T00:00:00.000Z" }));
+  await p1;
+  for (let i = 0; i < 50; i++) { try { await fs.access(path.join(home, "commands/w1/r2.json")); break; } catch { await new Promise((r) => setTimeout(r, 10)); } }
+  await fs.writeFile(replyPath(home, "w1", "r2"), JSON.stringify({ version:1, requestId:"r2", workerId:"w1", ok:true, conclusion:"c2", error:null, completedAt:"2026-12-23T00:00:00.000Z" }));
+  await p2;
+  assert.deepEqual(texts, ["c1", "c2"]);
+});

@@ -1,8 +1,12 @@
 {
-  "name": "happier-worker-shell",
+  "name": "happier-ntfy",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "worker-shell": "bin/worker-shell.mjs" },
-  "scripts": { "test": "node --test" }
+  "bin": {
+    "worker-shell": "bin/worker-shell.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
 }

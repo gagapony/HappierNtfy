@@ -1,4 +1,4 @@
-# Happier Worker 状态壳（Happier 侧）
+# HappierNtfy（Happier Worker 状态壳）
 
 每个 worker 在 Happier 中对应一个 `customAcp` 会话：会话里只显示 worker 每轮的工作结论/状态；手机发来的指令写成 JSON 文件交给外部执行端，执行端写回结果 JSON，Happier 侧把它作为回复显示并触发推送。
 

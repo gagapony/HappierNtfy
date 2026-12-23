@@ -63,6 +63,10 @@ export function createBridge({ workerId, config, home, deps = {} }) {
         };
       case "session/new":
         return { sessionId };
+      case "session/set_model":
+      case "session/set_mode":
+      case "session/set_config_option":
+        return {};
       case "session/prompt": {
         const previous = queue;
         let release;

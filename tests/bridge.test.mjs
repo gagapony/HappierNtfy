@@ -69,3 +69,12 @@ test("status notice emitted via sendNotice on new seq", async () => {
   await bridge.stop();
   assert.deepEqual(sent, [{ sessionId: "sess-1", from: "Worker One", text: "状态：working · 重构" }]);
 });
+
+test("session/set_model, session/set_mode and session/set_config_option are accepted as no-ops", async () => {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), "ws-"));
+  const cfg = validateConfig({ workers: [{ id: "w1" }] });
+  const bridge = createBridge({ workerId: "w1", config: cfg, home, deps: { sendNotice: async () => {} } });
+  assert.deepEqual(await bridge.handleRequest("session/set_model", { sessionId: "s", modelId: "x" }), {});
+  assert.deepEqual(await bridge.handleRequest("session/set_mode", { sessionId: "s", modeId: "x" }), {});
+  assert.deepEqual(await bridge.handleRequest("session/set_config_option", { sessionId: "s", configId: "x", value: "y" }), {});
+});

@@ -65,6 +65,7 @@ reader.onLine((line) => {
     return;
   }
   const hasId = msg && Object.prototype.hasOwnProperty.call(msg, "id");
+  if (msg && typeof msg.method === "string") void log(`<= ${msg.method}${hasId ? " (request)" : " (notification)"}`);
   if (msg && typeof msg.method === "string") {
     if (!hasId) {
       bridge.handleNotification(msg.method, msg.params);
